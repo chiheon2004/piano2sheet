@@ -12,6 +12,7 @@ class NoteEvent:
     midi: int
     start: float
     end: float
+    hand: str | None = None  # 'L', 'R', or None when the bar colour was unclear
 
 
 @dataclass(frozen=True)
@@ -21,3 +22,4 @@ class QNote:
     midi: int
     start: int
     duration: int
+    hand: str | None = None

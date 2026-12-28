@@ -28,11 +28,10 @@ class Roi:
 
 @dataclass(frozen=True)
 class DetectionParams:
-    """HSV colour range that counts as a lit key, and the pixel ratio needed."""
+    """HSV colour range that counts as a coloured bar (a lit key)."""
 
-    hsv_low: tuple[int, int, int] = (0, 90, 120)
+    hsv_low: tuple[int, int, int] = (0, 50, 100)  # low saturation bars (e.g. light blue) still count
     hsv_high: tuple[int, int, int] = (179, 255, 255)
-    lit_ratio: float = 0.25
 
 
 @dataclass(frozen=True)
@@ -53,8 +52,6 @@ class RoiConfig:
             raise ConfigError("c_key_x must be strictly increasing")
         if self.piano_roi.w <= 0 or self.piano_roi.h < 4:
             raise ConfigError("piano ROI is too small")
-        if not 0.0 < self.detection.lit_ratio <= 1.0:
-            raise ConfigError("lit_ratio must be in (0, 1]")
 
     def save(self, path: Path) -> None:
         data = {
@@ -64,7 +61,6 @@ class RoiConfig:
             "detection": {
                 "hsv_low": list(self.detection.hsv_low),
                 "hsv_high": list(self.detection.hsv_high),
-                "lit_ratio": self.detection.lit_ratio,
             },
         }
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -81,7 +77,6 @@ class RoiConfig:
                 detection=DetectionParams(
                     hsv_low=tuple(det.get("hsv_low", DetectionParams.hsv_low)),
                     hsv_high=tuple(det.get("hsv_high", DetectionParams.hsv_high)),
-                    lit_ratio=float(det.get("lit_ratio", DetectionParams.lit_ratio)),
                 ),
             )
         except (KeyError, TypeError, json.JSONDecodeError) as exc:

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 from .calibration import CalibrationError, calibrate
 from .config import ConfigError, RoiConfig
+from .keyboard import LayoutError
 from .exporters import ExportError, write_midi, write_musicxml, write_pdf
 from .notation import parse_key
 from .pipeline import TranscribeOptions, Transcription, TranscriptionError, transcribe
@@ -39,7 +39,6 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("-o", "--out-dir", type=Path, default=Path("output"))
     tr.add_argument("--frame", type=int, default=0, help="calibration frame when --roi-config is omitted")
     tr.add_argument("--debug-video", action="store_true", help="also write <name>_debug.mp4")
-    tr.add_argument("--lit-ratio", type=float, help="override the lit threshold from the ROI config")
     tr.add_argument("--min-on-ms", type=float, default=30.0, help="ignore lit blips shorter than this")
     tr.add_argument("--min-gap-ms", type=float, default=60.0, help="bridge unlit gaps shorter than this")
     tr.add_argument("--min-note-ms", type=float, default=60.0, help="drop notes shorter than this")
@@ -60,8 +59,6 @@ def _run_transcribe(args: argparse.Namespace) -> int:
         config = RoiConfig.load(args.roi_config)
     else:
         config = calibrate(args.video, out_dir / "roi.json", args.frame)
-    if args.lit_ratio is not None:
-        config = replace(config, detection=replace(config.detection, lit_ratio=args.lit_ratio))
 
     parse_key(args.key)  # fail fast on bad key strings
     stem = args.video.stem
@@ -90,6 +87,8 @@ def _run_transcribe(args: argparse.Namespace) -> int:
     if options.debug_video is not None:
         written.append(options.debug_video)
 
+    for warning in result.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
     bpm_note = " (estimated; pass --bpm to override)" if result.bpm_estimated else ""
     print(f"notes detected: {len(result.notes)}")
     print(f"tempo: {result.bpm:g} BPM{bpm_note}, key: {args.key}")
@@ -104,6 +103,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "calibrate":
             return _run_calibrate(args)
         return _run_transcribe(args)
-    except (VideoError, ConfigError, CalibrationError, TranscriptionError, ValueError, FileNotFoundError) as exc:
+    except (VideoError, ConfigError, CalibrationError, TranscriptionError, LayoutError, ValueError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

@@ -111,8 +111,12 @@ def build_score(qnotes: list[QNote], bpm: float, key_obj: m21key.Key, title: str
         part.insert(0, meter.TimeSignature("4/4"))
     upper.insert(0, tempo.MetronomeMark(number=round(bpm, 2)))
 
-    _fill_part(upper, [q for q in qnotes if q.midi >= MIDDLE_C], key_obj)
-    _fill_part(lower, [q for q in qnotes if q.midi < MIDDLE_C], key_obj)
+    # Right-hand notes go to the treble staff and left-hand notes to the bass.
+    # Notes without a clear hand colour fall back to the middle-C split.
+    upper_notes = [q for q in qnotes if (q.hand == "R") or (q.hand is None and q.midi >= MIDDLE_C)]
+    lower_notes = [q for q in qnotes if (q.hand == "L") or (q.hand is None and q.midi < MIDDLE_C)]
+    _fill_part(upper, upper_notes, key_obj)
+    _fill_part(lower, lower_notes, key_obj)
     _pad_to_bars(upper, lower, qnotes)
 
     score = stream.Score()

@@ -12,7 +12,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .keymap import Slot
+from .detection import HAND_LEFT, HAND_RIGHT
+from .keyboard import Key
 from .models import NoteEvent
 
 
@@ -50,18 +51,34 @@ def segment_column(column: np.ndarray, min_on: int, min_gap: int, min_note: int)
     return [r for r in merged if r[1] - r[0] >= min_note]
 
 
-def detect_notes(mask: np.ndarray, slots: list[Slot], fps: float, params: SegmentParams) -> list[NoteEvent]:
-    """Convert a ``(frames, slots)`` boolean matrix into time-stamped note events."""
-    if mask.ndim != 2 or mask.shape[1] != len(slots):
-        raise ValueError("mask must have shape (frames, len(slots))")
+def _majority_hand(hands: np.ndarray) -> str | None:
+    """Most frequent hand over a note's frames; None if the colour was never clear."""
+    left = int(np.count_nonzero(hands == HAND_LEFT))
+    right = int(np.count_nonzero(hands == HAND_RIGHT))
+    if left == right == 0:
+        return None
+    return "L" if left >= right else "R"
+
+
+def detect_notes(
+    mask: np.ndarray,
+    keys: list[Key],
+    fps: float,
+    params: SegmentParams,
+    hands: np.ndarray | None = None,
+) -> list[NoteEvent]:
+    """Convert ``(frames, keys)`` lit and hand matrices into time-stamped note events."""
+    if mask.ndim != 2 or mask.shape[1] != len(keys):
+        raise ValueError("mask must have shape (frames, len(keys))")
 
     min_on = _ms_to_frames(params.min_on_ms, fps)
     min_gap = _ms_to_frames(params.min_gap_ms, fps)
     min_note = _ms_to_frames(params.min_note_ms, fps)
 
     notes: list[NoteEvent] = []
-    for j, slot in enumerate(slots):
+    for j, key in enumerate(keys):
         for start, end in segment_column(mask[:, j], min_on, min_gap, min_note):
-            notes.append(NoteEvent(slot.midi, start / fps, end / fps))
+            hand = _majority_hand(hands[start:end, j]) if hands is not None else None
+            notes.append(NoteEvent(key.midi, start / fps, end / fps, hand))
     notes.sort(key=lambda n: (n.start, n.midi))
     return notes

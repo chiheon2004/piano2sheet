@@ -47,5 +47,5 @@ def quantize(notes: list[NoteEvent], bpm: float, origin: float) -> list[QNote]:
     for note in notes:
         start = round((note.start - origin) / unit)
         end = round((note.end - origin) / unit)
-        quantized.append(QNote(note.midi, start, max(1, end - start)))
+        quantized.append(QNote(note.midi, start, max(1, end - start), note.hand))
     return quantized
