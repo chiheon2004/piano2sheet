@@ -15,9 +15,10 @@ from piano2sheet.keyboard import BLACK_PCS, FIRST_MIDI, LAST_MIDI, WHITE_PCS
 WHITE_W = 24
 BLACK_W = 14
 KEYBOARD_H = 160
-ROI = Roi(0, 0, 52 * WHITE_W, KEYBOARD_H)
+PANEL_H = 80  # falling-bar panel above the keyboard
+ROI = Roi(0, PANEL_H, 52 * WHITE_W, KEYBOARD_H)
 FRAME_W = ROI.w
-FRAME_H = KEYBOARD_H
+FRAME_H = PANEL_H + KEYBOARD_H
 
 _WHITE = (250, 250, 245)
 _SEPARATOR = (60, 60, 60)
@@ -51,17 +52,22 @@ def key_spans() -> list[tuple[int, int, int, bool]]:
 
 def draw_frame(lit_midis: set[int], left: frozenset[int] = frozenset()) -> np.ndarray:
     frame = np.full((FRAME_H, FRAME_W, 3), _BG, np.uint8)
+    kb = frame[PANEL_H:]  # keyboard band
     for i in range(52):
         x0 = i * WHITE_W
-        frame[:, x0 : x0 + WHITE_W] = _WHITE
-        frame[:, x0] = _SEPARATOR
+        kb[:, x0 : x0 + WHITE_W] = _WHITE
+        kb[:, x0] = _SEPARATOR
     for midi, x0, x1, is_black in key_spans():
         if is_black:
-            frame[: int(FRAME_H * 0.6), x0:x1] = _BLACK
-    y0, y1 = int(FRAME_H * 0.62), int(FRAME_H * 0.92)
+            kb[: int(KEYBOARD_H * 0.6), x0:x1] = _BLACK
+    y0, y1 = int(KEYBOARD_H * 0.62), int(KEYBOARD_H * 0.92)
+    # falling bars in the panel (no keys in front of them); same colour as on the keys
+    p0, p1 = PANEL_H - 70, PANEL_H - 30
     for midi, x0, x1, _ in key_spans():
         if midi in lit_midis:
-            frame[y0:y1, x0:x1] = _BAR_LEFT if midi in left else _BAR_RIGHT
+            colour = _BAR_LEFT if midi in left else _BAR_RIGHT
+            kb[y0:y1, x0:x1] = colour
+            frame[p0:p1, x0:x1] = colour
     return frame
 
 

@@ -106,3 +106,12 @@ def test_parse_key(text, tonic, mode):
 def test_parse_key_rejects_garbage():
     with pytest.raises(ValueError):
         parse_key("H dorian-ish")
+
+
+def test_one_frame_gap_is_two_notes_by_default():
+    keys = detect_keys(synth.draw_frame(set()), synth.ROI)
+    mask = np.zeros((20, len(keys)), dtype=bool)
+    mask[0:5, 0] = True
+    mask[6:10, 0] = True  # re-struck after one unlit frame
+    notes = detect_notes(mask, keys, fps=30.0, params=SegmentParams())
+    assert [(n.start, n.end) for n in notes] == [(0.0, 5 / 30), (6 / 30, 10 / 30)]

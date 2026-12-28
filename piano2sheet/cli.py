@@ -39,9 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("-o", "--out-dir", type=Path, default=Path("output"))
     tr.add_argument("--frame", type=int, default=0, help="calibration frame when --roi-config is omitted")
     tr.add_argument("--debug-video", action="store_true", help="also write <name>_debug.mp4")
-    tr.add_argument("--min-on-ms", type=float, default=30.0, help="ignore lit blips shorter than this")
-    tr.add_argument("--min-gap-ms", type=float, default=60.0, help="bridge unlit gaps shorter than this")
-    tr.add_argument("--min-note-ms", type=float, default=60.0, help="drop notes shorter than this")
+    tr.add_argument("--min-on-ms", type=float, default=0.0, help="ignore lit blips shorter than this (default: off)")
+    tr.add_argument("--min-gap-ms", type=float, default=0.0, help="bridge unlit gaps shorter than this (default: off)")
+    tr.add_argument("--min-note-ms", type=float, default=0.0, help="drop notes shorter than this (default: off)")
     tr.add_argument("--no-pdf", action="store_true", help="skip PDF rendering")
     return parser
 

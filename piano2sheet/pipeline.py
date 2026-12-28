@@ -11,7 +11,7 @@ from music21 import stream
 from music21 import key as m21key
 
 from .config import RoiConfig
-from .detection import detect_lit
+from .detection import detect_lit, detect_panel, estimate_panel_lead
 from .keyboard import c_anchor_error, detect_keys
 from .models import NoteEvent, QNote
 from .notation import build_score, parse_key
@@ -95,11 +95,16 @@ def transcribe(video: Path, config: RoiConfig, options: TranscribeOptions) -> Tr
 
     lit_rows: list[np.ndarray] = []
     hand_rows: list[np.ndarray] = []
+    panel_rows: list[np.ndarray] = []
+    panel_hand_rows: list[np.ndarray] = []
     try:
         for index, frame in enumerate(iter_frames(video)):
             lit, hands = detect_lit(frame, config.piano_roi, keys, config.detection)
             lit_rows.append(lit)
             hand_rows.append(hands)
+            present, panel_hands = detect_panel(frame, config.piano_roi, keys, config.detection)
+            panel_rows.append(present)
+            panel_hand_rows.append(panel_hands)
             if writer is not None:
                 writer.write(frame, config.piano_roi, keys, lit, hands, index, index / info.fps)
     finally:
@@ -109,9 +114,15 @@ def transcribe(video: Path, config: RoiConfig, options: TranscribeOptions) -> Tr
     if not lit_rows:
         raise TranscriptionError("video contains no frames")
 
-    mask = np.vstack(lit_rows)
-    hands = np.vstack(hand_rows)
-    notes = detect_notes(mask, keys, info.fps, options.segment, hands)
+    key_lit = np.vstack(lit_rows)
+    key_hands = np.vstack(hand_rows)
+    panel = np.vstack(panel_rows)
+    panel_hands = np.vstack(panel_hand_rows)
+    lead = estimate_panel_lead(key_lit, panel)
+    notes = detect_notes(
+        key_lit, keys, info.fps, options.segment, key_hands,
+        panel=panel, panel_hands=panel_hands, panel_lead=lead,
+    )
     if not notes:
         raise TranscriptionError(
             "no notes detected; check the ROI covers the keyboard and adjust hsv_low/hsv_high in the ROI config"
